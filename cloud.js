@@ -80,6 +80,23 @@
     episodeUrl: async path => { const c = await sb(); return ok(await c.storage.from('episodes').createSignedUrl(path, 4 * 3600)).signedUrl; },
     uploadEpisode: async (path, file) => { const c = await sb(); return ok(await c.storage.from('episodes').upload(path, file, { upsert: true, contentType: file.type || 'audio/mpeg', cacheControl: '3600' })); },
     removeEpisodeFile: async path => { const c = await sb(); return ok(await c.storage.from('episodes').remove([path])); },
+    // Activity tracker: fire-and-forget, never interrupts the member
+    track: (type, season, n, event, seconds, pct) => { rpc('track_view', { p_type: type, p_season: season || 0, p_n: n, p_event: event, p_seconds: Math.round(seconds || 0), p_pct: pct == null ? null : Math.round(pct) }).catch(() => {}); },
+    trackAudio: (au, type, season, n) => {
+      // counts real listening time (sent every 30 s while playing, and on pause) and the furthest point reached
+      let acc = 0, lastT = null, done = false;
+      const pct = () => au.duration ? Math.min(100, au.currentTime / au.duration * 100) : 0;
+      const flush = () => { if (acc >= 1) { const s = acc; acc = 0; WC.track(type, season, n, 'listen', s, pct()); } };
+      au.addEventListener('timeupdate', () => {
+        if (!au.paused && lastT != null) { const d = au.currentTime - lastT; if (d > 0 && d < 3) acc += d / (au.playbackRate || 1); }
+        lastT = au.currentTime;
+        if (acc >= 30) flush();
+        if (!done && au.duration && au.currentTime / au.duration >= 0.95) { done = true; flush(); WC.track(type, season, n, 'complete', 0, 100); }
+      });
+      au.addEventListener('pause', () => { flush(); lastT = null; });
+      au.addEventListener('seeking', () => { lastT = null; });
+      window.addEventListener('pagehide', flush);
+    },
     chapterAudio: n => rpc('chapter_audio', { p_n: n }),
     chapterAudioUrl: async path => { const c = await sb(); return ok(await c.storage.from('book-audio').createSignedUrl(path, 4 * 3600)).signedUrl; },
     uploadChapterAudio: async (path, file) => { const c = await sb(); return ok(await c.storage.from('book-audio').upload(path, file, { upsert: true, contentType: file.type || 'audio/mpeg', cacheControl: '3600' })); },

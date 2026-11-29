@@ -403,6 +403,51 @@ const PAGES = {
     };
   },
 
+  // ---------------- activity: what members open and listen to ----------------
+  async activity(view, arg){
+    view = view || sessionStorage.getItem('wc-admin-av') || 'members';
+    const days = +(sessionStorage.getItem('wc-admin-ad') || 30);
+    try { sessionStorage.setItem('wc-admin-av', view === 'member' ? 'members' : view); } catch (e) {}
+    const mins = s => { s = +s || 0; if (s < 60) return s ? '<1 min' : '—'; const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+    const when = t => { if (!t) return ''; const d0 = new Date(t), diff = (Date.now() - d0) / 60000; return diff < 60 ? Math.max(1, Math.round(diff)) + ' min ago' : diff < 1440 ? Math.round(diff / 60) + ' h ago' : d0.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    const bar = p => '<span style="display:inline-block;width:70px;height:7px;border-radius:9px;background:#EEF1F6;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:' + (+p || 0) + '%;background:#0E6B6B"></span></span> ' + (+p || 0) + '%';
+    const chip = (k, label) => '<button class="' + (view === k ? 'b' : 'b2') + '" data-av="' + k + '">' + label + '</button>';
+    const head = '<h2>Activity</h2><p class="sub">What members open and listen to in the book and the Series. Listening time counts only while audio or the read-aloud voice is actually playing.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' + chip('members', 'By member') + chip('book', 'Book chapters') + chip('series', 'Series episodes') + chip('recent', 'Latest activity') +
+      '<span style="flex:1"></span><label for="adays" style="margin:0">Period</label><select id="adays" style="width:auto">' + [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [3650, 'All time']].map(([v, l]) => '<option value="' + v + '"' + (v === days ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
+    let body = '';
+    if (view === 'member') {
+      const [rows, m] = [await rpc('admin_member_activity', { p_member: arg.id }), arg];
+      const part = (type, label) => { const r = rows.filter(x => x.item_type === type); return '<h3>' + label + ' (' + r.length + ')</h3>' + (r.length ? '<div class="tw"><table><thead><tr><th>' + (type === 'book' ? 'Chapter' : 'Episode') + '</th><th>Opened</th><th>Listened</th><th>Furthest</th><th>Finished</th><th>First</th><th>Last</th></tr></thead><tbody>' +
+        r.map(x => '<tr><td>' + esc(x.title) + '</td><td>' + x.opens + '×</td><td>' + mins(x.listen_seconds) + '</td><td>' + bar(x.max_pct) + '</td><td>' + (x.completed ? '<span class="pill">Yes</span>' : '—') + '</td><td>' + d(x.first_at) + '</td><td>' + when(x.last_at) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Nothing yet.</p>'); };
+      body = '<button class="b2" data-av="members">‹ All members</button><div class="card" style="margin-top:10px"><b style="font-size:16px;color:#01434B">' + esc(m.name) + '</b><div class="muted">' + esc(m.email) + '</div>' +
+        '<div class="muted" style="margin-top:4px">' + rows.length + ' items · ' + rows.filter(x => x.completed).length + ' finished · ' + mins(rows.reduce((a, x) => a + (+x.listen_seconds || 0), 0)) + ' listening in total</div></div>' + part('book', 'Book') + part('series', 'Series');
+    } else {
+      const a = await rpc('admin_activity', { p_days: days });
+      if (view === 'members') {
+        body = a.members.length ? '<input id="afind" placeholder="Search members" style="margin-bottom:8px"><div class="tw"><table><thead><tr><th>Member</th><th>Chapters</th><th>Episodes</th><th>Finished</th><th>Listening</th><th>Last viewed</th><th></th></tr></thead><tbody>' +
+          a.members.map((m, i) => '<tr data-row="' + esc((m.name + ' ' + m.email).toLowerCase()) + '"><td><b>' + esc(m.name) + '</b>' + (m.is_admin ? ' <span class="pill grey">admin</span>' : '') + '<div class="muted">' + esc(m.email) + '</div></td><td>' + m.chapters + '</td><td>' + m.episodes + '</td><td>' + m.completed + '</td><td>' + mins(m.listen_seconds) +
+          '</td><td>' + esc(m.last_item || '') + '<div class="muted">' + when(m.last_at) + '</div></td><td><button class="b2" data-m="' + i + '">Details</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No activity in this period yet. Activity appears as members open chapters and play episodes.</p>';
+        body = body;
+        main.dataset.members = JSON.stringify(a.members);
+      } else if (view === 'book' || view === 'series') {
+        const r = a.items.filter(x => x.item_type === view);
+        body = r.length ? '<div class="tw"><table><thead><tr><th>' + (view === 'book' ? 'Chapter' : 'Episode') + '</th><th>Members</th><th>Opens</th><th>Listening</th><th>Finished</th><th>Last viewed</th></tr></thead><tbody>' +
+          r.map(x => '<tr><td>' + esc(x.title) + '</td><td>' + x.members + '</td><td>' + x.opens + '</td><td>' + mins(x.listen_seconds) + '</td><td>' + x.completed + '</td><td>' + when(x.last_at) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Nothing viewed in this period yet.</p>';
+      } else {
+        body = a.recent.length ? '<div class="tw"><table><thead><tr><th>When</th><th>Member</th><th>Viewed</th><th>Furthest</th><th>Listening</th></tr></thead><tbody>' +
+          a.recent.map(x => '<tr><td>' + when(x.last_at) + '</td><td>' + esc(x.name) + '</td><td>' + (x.item_type === 'book' ? '📖 ' : '🎧 ') + esc(x.title) + (x.completed ? ' <span class="pill">Finished</span>' : '') + '</td><td>' + bar(x.max_pct) + '</td><td>' + mins(x.listen_seconds) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No activity yet.</p>';
+      }
+    }
+    main.innerHTML = head + body;
+    main.querySelectorAll('[data-av]').forEach(b => b.onclick = () => PAGES.activity(b.dataset.av));
+    document.getElementById('adays').onchange = e => { try { sessionStorage.setItem('wc-admin-ad', e.target.value); } catch (er) {} PAGES.activity(view === 'member' ? 'members' : view); };
+    const mem = main.dataset.members ? JSON.parse(main.dataset.members) : [];
+    main.querySelectorAll('[data-m]').forEach(b => b.onclick = () => PAGES.activity('member', mem[+b.dataset.m]));
+    const f = document.getElementById('afind'); if (f) f.oninput = () => { const q = f.value.trim().toLowerCase(); main.querySelectorAll('tr[data-row]').forEach(r => { r.style.display = !q || r.dataset.row.includes(q) ? '' : 'none'; }); };
+    if (view !== 'members') delete main.dataset.members;
+  },
+
   // ---------------- pronunciation (phone read-aloud voice) ----------------
   async pron(){
     const list = await rpc('admin_pronunciations');
@@ -547,7 +592,7 @@ async function go(k){
   me = await rpc('console_me');
   if (me.admin) {
     try { SEASONS = await rpc('admin_episodes'); } catch (e) {}
-    setTabs([['overview','Overview'],['members','Members'],['groups','Guided groups'],['keys','Book keys'],['payments','Payments'],['book','The book'],['series','The Series'],['reviews','Reviews'],['pron','Pronunciation'],['settings','Settings']]);
+    setTabs([['overview','Overview'],['members','Members'],['groups','Guided groups'],['keys','Book keys'],['payments','Payments'],['book','The book'],['series','The Series'],['activity','Activity'],['reviews','Reviews'],['pron','Pronunciation'],['settings','Settings']]);
     const h = location.hash.slice(1); go(PAGES[h] && h !== 'mygroups' ? h : 'overview');
   } else if (me.facilitator) {
     document.getElementById('ttl').textContent = 'My groups';

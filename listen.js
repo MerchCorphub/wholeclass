@@ -107,7 +107,7 @@ body.listening main{padding-bottom:120px}
     let token = 0;
     const speak = () => {
       const my = ++token; synth.cancel();
-      if (i >= items.length) { playing = false; setBtn(); awake(false); i = 0; document.getElementById('lWhere').textContent = 'Finished this chapter'; try { localStorage.removeItem(key); } catch (e) {} return; }
+      if (i >= items.length) { playing = false; setBtn(); awake(false); vFlush(); track('complete', 0, 100); i = 0; document.getElementById('lWhere').textContent = 'Finished this chapter'; try { localStorage.removeItem(key); } catch (e) {} return; }
       mark();
       const u = new SpeechSynthesisUtterance(spoken(items[i].text));
       if (voice) u.voice = voice; u.lang = voice ? voice.lang : 'en-US'; u.rate = rate;
@@ -127,8 +127,12 @@ body.listening main{padding-bottom:120px}
     };
     if (A && A.supported) awBtn.onclick = () => { A.setEnabled(!A.enabled()); showAwake(); if (playing) awake(true); }; else awBtn.hidden = true;
     showAwake();
-    const play = () => { playing = true; setBtn(); awake(true); speak(); };
-    const pause = () => { playing = false; token++; synth.cancel(); setBtn(); awake(false); }; // stop and resume from the same part (pause() is unreliable on some phones)
+    // activity tracker: listening time and how far into the chapter
+    const track = (ev, secs, pct) => { if (window.WC && WC.track) WC.track('book', 0, n, ev, secs, pct); };
+    let vStart = null, vTimer = null;
+    const vFlush = () => { if (vStart) { const sec = (Date.now() - vStart) / 1000; vStart = playing ? Date.now() : null; if (sec >= 1) track('listen', Math.min(sec, 120), items.length ? i / items.length * 100 : 0); } };
+    const play = () => { playing = true; setBtn(); awake(true); vStart = Date.now(); clearInterval(vTimer); vTimer = setInterval(vFlush, 30000); speak(); };
+    const pause = () => { vFlush(); vStart = null; clearInterval(vTimer); playing = false; token++; synth.cancel(); setBtn(); awake(false); }; // stop and resume from the same part (pause() is unreliable on some phones)
     const open = () => { bar.classList.add('on'); document.body.classList.add('listening'); };
     document.getElementById('listenBtn').onclick = () => { open(); play(); };
     playBtn.onclick = () => playing ? pause() : play();

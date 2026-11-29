@@ -109,6 +109,7 @@ h1{font-family:'Sora',sans-serif;color:#01434B;font-size:28px;line-height:1.2;ma
     main.innerHTML = head + recHtml + (canSpeak ? '<button class="lbtn" id="listenBtn" aria-label="Listen to this chapter">🔊 Listen to this chapter</button>' : '') + '<div class="book">' + row.html + '</div>' + navHtml + '<p class="copy">© Merch Corporation. All rights reserved. For your personal reading in WholeClass.</p>';
     main.querySelectorAll('.book table').forEach(t => { const w = document.createElement('div'); w.className = 'tw'; t.parentNode.insertBefore(w, t); w.appendChild(t); });
     applySize();
+    if (WC.track) WC.track('book', 0, n, 'open');
     if (canSpeak) WCListen.setup({ n, title: meta.title, main });
     if (hasRec) recorder(n, meta, rec, next);
     if (location.hash) { const el = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el) { el.classList.add('hit'); setTimeout(() => el.scrollIntoView({ block: 'center' }), 50); } }
@@ -118,6 +119,7 @@ h1{font-family:'Sora',sans-serif;color:#01434B;font-size:28px;line-height:1.2;ma
     const au = document.getElementById('cau'), res = document.getElementById('cres'), key = 'wc-ch-pos-' + n;
     const clock = v => { v = Math.max(0, Math.floor(v || 0)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
     try { au.src = await WC.chapterAudioUrl(rec.path); } catch (e) { res.textContent = 'The recording could not be loaded. Check your connection and try again.'; return; }
+    if (WC.trackAudio) WC.trackAudio(au, 'book', 0, n);
     let rate = 1; try { rate = +localStorage.getItem('wc-ep-rate') || 1; } catch (e) {}
     const setRate = r => { rate = r; au.playbackRate = r; document.querySelectorAll('.rec [data-r]').forEach(b => b.classList.toggle('on', +b.dataset.r === r)); try { localStorage.setItem('wc-ep-rate', r); } catch (e) {} };
     document.querySelectorAll('.rec [data-r]').forEach(b => b.onclick = () => setRate(+b.dataset.r));

@@ -1,0 +1,4 @@
+-- WholeClass 0011: member activity tracker (applied via Supabase as "member_activity").
+-- content_activity: one row per member per book chapter / Series episode with opens, listening seconds,
+-- furthest point reached, completed flag, first and last time. track_view() is called by the app;
+-- admin_activity() and admin_member_activity() feed the console Activity tab.

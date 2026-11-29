@@ -157,7 +157,9 @@ h1{font-family:'Sora',sans-serif;color:#01434B;font-size:28px;line-height:1.2;ma
       '<div id="resume" style="font-size:12.5px;color:#5A6478;margin-top:10px"></div></div>' + nav +
       '<p class="copy">© Merch Corporation. All rights reserved. For your personal listening in WholeClass.</p>';
     const au = document.getElementById('au'), key = 'wc-ep-pos-' + (sn === 1 ? n : sn + '-' + n);
+    if (WC.track) WC.track('series', sn, n, 'open');
     try { au.src = await WC.episodeUrl(e.path); } catch (er) { document.getElementById('resume').textContent = 'This episode could not be loaded. Check your connection and try again.'; return; }
+    if (WC.trackAudio) WC.trackAudio(au, 'series', sn, n);
     let rate = 1; try { rate = +localStorage.getItem('wc-ep-rate') || 1; } catch (er) {}
     const setRate = r => { rate = r; au.playbackRate = r; document.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', +b.dataset.r === r)); try { localStorage.setItem('wc-ep-rate', r); } catch (er) {} };
     document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => setRate(+b.dataset.r));
