@@ -98,7 +98,7 @@ h1{font-family:'Sora',sans-serif;color:#01434B;font-size:28px;line-height:1.2;ma
   async function run(){
     const q = new URLSearchParams(location.search);
     const s = await WC.session();
-    if (!s) { main.innerHTML = '<p class="kicker">' + SERIES + '</p><h1>Season 1: The Missing Fit</h1><div class="note">The Series plays inside your WholeClass account. Episode 1 of every season is free.<br><a href="./" style="display:inline-block;margin-top:12px;background:#01434B;color:#fff;border-radius:999px;padding:11px 18px;font-weight:700;text-decoration:none">Sign in or create a free account</a></div>'; return; }
+    if (!s) { main.innerHTML = '<p class="kicker">' + SERIES + '</p><h1>Season 1: The Missing Fit</h1><div class="note">The Series plays inside your WholeClass account. Episode 1 of every season is free.<br><a href="./" style="display:inline-block;margin-top:12px;background:#01434B;color:#fff;border-radius:999px;padding:11px 18px;font-weight:700;text-decoration:none">Sign in or create a free account</a>' + (q.get('short') ? '<p style="font-size:13px;color:#5A6478;margin:10px 0 0">Someone shared a free short with you. Sign in, then open the link again to watch it.</p>' : '') + '</div>'; return; }
     const sq = +q.get('s') || 0, paid = q.get('paid');
     if (paid) {
       history.replaceState(null, '', 'listen.html' + (sq ? '?s=' + sq : ''));
@@ -161,6 +161,9 @@ h1{font-family:'Sora',sans-serif;color:#01434B;font-size:28px;line-height:1.2;ma
         (x.episode ? '<div class="se">Goes with S' + x.season + ' E' + x.episode + '</div>' : '') + '</button>').join('') + '</div>';
     box.querySelectorAll('video[data-p]').forEach(async v => { try { v.src = (await WC.shortUrl(v.dataset.p)) + '#t=0.5'; } catch (e) {} });
     box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => watch(list[+b.dataset.i], seasons));
+    // a shared link (listen.html?short=N) opens that short right away
+    const want = +new URLSearchParams(location.search).get('short');
+    if (want) { history.replaceState(null, '', 'listen.html'); const x = list.find(y => y.n === want); if (x) watch(x, seasons); else box.insertAdjacentHTML('afterbegin', '<div class="msg err">That short is no longer available.</div>'); }
   }
   async function watch(x, seasons){
     const se = x.season ? (seasons || []).find(s => s.season === x.season) : null;
