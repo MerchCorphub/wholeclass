@@ -403,6 +403,67 @@ const PAGES = {
     };
   },
 
+  // ---------------- shorts: short videos on the Series page ----------------
+  async shorts(){
+    const [list, seasons] = await Promise.all([rpc('admin_shorts'), rpc('admin_episodes').catch(() => SEASONS)]);
+    SEASONS = seasons || SEASONS;
+    const ytId = t => { t = (t || '').trim(); const m = t.match(/(?:youtu\.be\/|youtube\.com\/(?:shorts\/|embed\/|live\/|watch\?(?:.*&)?v=))([A-Za-z0-9_-]{6,20})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(t) ? t : ''); };
+    const epOpts = sel => '<option value="">Not linked to an episode</option>' + (SEASONS || []).map(se => (se.episodes || []).filter(e => e.audio_path || e.title).map(e => {
+      const v = se.season + ':' + e.n; return '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>S' + se.season + ' E' + e.n + (e.title ? ': ' + esc(e.title) : '') + '</option>'; }).join('')).join('');
+    const dur = v => v ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : '';
+    main.innerHTML = '<h2>Shorts</h2><p class="sub">Short videos at the top of the Series page. Free for every signed-in member. Link a short to an episode and members get a “Play the full episode” button under it. Views show in the Activity tab.</p>' +
+      '<div class="card"><b style="color:#01434B">Add a short</b>' +
+      '<label for="sT" style="margin-top:8px">Title</label><input id="sT" maxlength="120" placeholder="e.g. Everything but what I needed">' +
+      '<div class="row" style="margin-top:4px"><div style="flex:1 1 240px"><label for="sF">Upload the video (MP4 or MOV)</label><input type="file" id="sF" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v"></div>' +
+      '<div style="flex:0 0 auto;align-self:end;padding-bottom:10px" class="muted">or</div><div style="flex:1 1 240px"><label for="sY">Paste a YouTube link</label><input id="sY" placeholder="https://youtube.com/shorts/…"></div></div>' +
+      '<label for="sE" style="margin-top:4px">Goes with</label><select id="sE">' + epOpts('') + '</select>' +
+      '<button class="b" id="sGo" style="margin-top:12px">Add the short</button><div id="sM"></div></div>' +
+      '<h3>Your shorts (' + list.length + ')</h3>' +
+      (list.length ? list.map(x => '<div class="card" data-id="' + x.id + '"><div class="row" style="align-items:flex-start">' +
+        '<div style="flex:0 0 96px"><div style="width:90px;height:160px;border-radius:12px;overflow:hidden;background:#01434B">' +
+          (x.youtube_id ? '<img src="https://i.ytimg.com/vi/' + esc(x.youtube_id) + '/hqdefault.jpg" alt="" style="width:100%;height:100%;object-fit:cover">' : '<video data-p="' + esc(x.video_path) + '" controls playsinline preload="none" style="width:100%;height:100%;object-fit:cover;background:#000"></video>') + '</div></div>' +
+        '<div style="flex:1 1 240px"><label>Title</label><input data-k="title" value="' + esc(x.title) + '">' +
+        '<label style="margin-top:6px">Goes with</label><select data-k="ep">' + epOpts(x.episode ? x.season + ':' + x.episode : '') + '</select>' +
+        '<label style="margin-top:6px">Members can see it</label><select data-k="pub"><option value="1"' + (x.published ? ' selected' : '') + '>Visible</option><option value="0"' + (x.published ? '' : ' selected') + '>Hidden</option></select>' +
+        '<div class="muted" style="margin-top:6px">' + (x.youtube_id ? 'YouTube · <a href="https://youtube.com/shorts/' + esc(x.youtube_id) + '" target="_blank" rel="noopener">open</a>' : 'Uploaded video') + (x.duration_sec ? ' · ' + dur(x.duration_sec) : '') + ' · ' + x.views + ' member' + (x.views === 1 ? '' : 's') + ' watched · added ' + d(x.created_at) + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px"><button class="b" data-save="' + x.id + '">Save</button><button class="b2 danger" data-del="' + x.id + '">Delete</button></div><div data-m></div></div></div></div>').join('') : '<p class="muted">No shorts yet. Add your first one above.</p>');
+    const f = id => document.getElementById(id);
+    main.querySelectorAll('video[data-p]').forEach(v => v.addEventListener('play', async () => { if (!v.dataset.loaded) { v.dataset.loaded = 1; try { v.src = await WC.shortUrl(v.dataset.p); v.play(); } catch (e) {} } }));
+    const durOf = file => new Promise(res => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => { res(isFinite(v.duration) ? Math.round(v.duration) : null); URL.revokeObjectURL(v.src); }; v.onerror = () => res(null); v.src = URL.createObjectURL(file); });
+    const epOf = v => v ? v.split(':').map(Number) : [null, null];
+    let bigOk = false;
+    f('sGo').onclick = async () => {
+      const b = f('sGo'), box = f('sM'), file = f('sF').files[0], yt = ytId(f('sY').value), title = f('sT').value.trim(), [se, ep] = epOf(f('sE').value);
+      if (!title) return msg(box, 'Give the short a title.');
+      if (!file && !yt) return msg(box, f('sY').value.trim() ? 'That doesn’t look like a YouTube link. Copy the link from the Share button on YouTube.' : 'Choose a video file or paste a YouTube link.');
+      if (file && file.size > 200 * 1024 * 1024) return msg(box, 'That video is over 200 MB. Export it at 720p, or post it to YouTube and paste the link instead.');
+      if (file && file.size > 50 * 1024 * 1024 && !bigOk) { bigOk = true; return msg(box, 'Heads up: this video is ' + Math.round(file.size / 1048576) + ' MB. Each member who watches it downloads that much, which adds up on your storage plan. Exporting at 720p usually brings a 1-minute video under 30 MB. Tap Add the short again to upload it as it is.'); }
+      b.disabled = true;
+      try {
+        let path = null, d0 = null;
+        if (file) {
+          const ext = (file.name.match(/\.(mp4|mov|m4v|webm)$/i) || [, 'mp4'])[1].toLowerCase();
+          path = 'short-' + Date.now() + '.' + ext;
+          box.innerHTML = '<div class="msg ok">Uploading ' + esc(file.name) + ' (' + Math.round(file.size / 1048576) + ' MB)… keep this page open.</div>';
+          d0 = await durOf(file);
+          await WC.uploadShort(path, file);
+        }
+        try { await rpc('admin_save_short', { p_id: null, p_title: title, p_video_path: path, p_youtube_id: file ? null : yt, p_duration_sec: d0, p_season: se, p_episode: ep, p_published: true }); }
+        catch (er) { if (path) { try { await WC.removeShortFile(path); } catch (e2) {} } throw er; }
+        msg(box, 'Your short is live on the Series page.', true); setTimeout(() => PAGES.shorts(), 900);
+      } catch (er) { msg(box, errMsg(er)); } finally { b.disabled = false; }
+    };
+    main.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+      const card = b.closest('[data-id]'), x = list.find(y => y.id === b.dataset.save), [se, ep] = epOf(card.querySelector('[data-k="ep"]').value), box = card.querySelector('[data-m]');
+      try { await rpc('admin_save_short', { p_id: x.id, p_title: card.querySelector('[data-k="title"]').value, p_video_path: x.video_path, p_youtube_id: x.youtube_id, p_duration_sec: x.duration_sec, p_season: se, p_episode: ep, p_published: card.querySelector('[data-k="pub"]').value === '1' }); msg(box, 'Saved.', true); }
+      catch (er) { msg(box, errMsg(er)); }
+    });
+    main.querySelectorAll('[data-del]').forEach(b => armed(b, 'Tap again to delete', async () => {
+      const x = list.find(y => y.id === b.dataset.del), box = b.closest('[data-id]').querySelector('[data-m]');
+      try { await rpc('admin_delete_short', { p_id: x.id }); if (x.video_path) { try { await WC.removeShortFile(x.video_path); } catch (e) {} } PAGES.shorts(); } catch (er) { msg(box, errMsg(er)); }
+    }));
+  },
+
   // ---------------- activity: what members open and listen to ----------------
   async activity(view, arg){
     view = view || sessionStorage.getItem('wc-admin-av') || 'members';
@@ -413,15 +474,15 @@ const PAGES = {
     const bar = p => '<span style="display:inline-block;width:70px;height:7px;border-radius:9px;background:#EEF1F6;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:' + (+p || 0) + '%;background:#0E6B6B"></span></span> ' + (+p || 0) + '%';
     const chip = (k, label) => '<button class="' + (view === k ? 'b' : 'b2') + '" data-av="' + k + '">' + label + '</button>';
     const head = '<h2>Activity</h2><p class="sub">What members open and listen to in the book and the Series. Listening time counts only while audio or the read-aloud voice is actually playing.</p>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' + chip('members', 'By member') + chip('book', 'Book chapters') + chip('series', 'Series episodes') + chip('recent', 'Latest activity') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' + chip('members', 'By member') + chip('book', 'Book chapters') + chip('series', 'Series episodes') + chip('short', 'Shorts') + chip('recent', 'Latest activity') +
       '<span style="flex:1"></span><label for="adays" style="margin:0">Period</label><select id="adays" style="width:auto">' + [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [3650, 'All time']].map(([v, l]) => '<option value="' + v + '"' + (v === days ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
     let body = '';
     if (view === 'member') {
       const [rows, m] = [await rpc('admin_member_activity', { p_member: arg.id }), arg];
-      const part = (type, label) => { const r = rows.filter(x => x.item_type === type); return '<h3>' + label + ' (' + r.length + ')</h3>' + (r.length ? '<div class="tw"><table><thead><tr><th>' + (type === 'book' ? 'Chapter' : 'Episode') + '</th><th>Opened</th><th>Listened</th><th>Furthest</th><th>Finished</th><th>First</th><th>Last</th></tr></thead><tbody>' +
+      const part = (type, label) => { const r = rows.filter(x => x.item_type === type); return '<h3>' + label + ' (' + r.length + ')</h3>' + (r.length ? '<div class="tw"><table><thead><tr><th>' + (type === 'book' ? 'Chapter' : type === 'short' ? 'Short' : 'Episode') + '</th><th>Opened</th><th>' + (type === 'short' ? 'Watched' : 'Listened') + '</th><th>Furthest</th><th>Finished</th><th>First</th><th>Last</th></tr></thead><tbody>' +
         r.map(x => '<tr><td>' + esc(x.title) + '</td><td>' + x.opens + '×</td><td>' + mins(x.listen_seconds) + '</td><td>' + bar(x.max_pct) + '</td><td>' + (x.completed ? '<span class="pill">Yes</span>' : '—') + '</td><td>' + d(x.first_at) + '</td><td>' + when(x.last_at) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Nothing yet.</p>'); };
       body = '<button class="b2" data-av="members">‹ All members</button><div class="card" style="margin-top:10px"><b style="font-size:16px;color:#01434B">' + esc(m.name) + '</b><div class="muted">' + esc(m.email) + '</div>' +
-        '<div class="muted" style="margin-top:4px">' + rows.length + ' items · ' + rows.filter(x => x.completed).length + ' finished · ' + mins(rows.reduce((a, x) => a + (+x.listen_seconds || 0), 0)) + ' listening in total</div></div>' + part('book', 'Book') + part('series', 'Series');
+        '<div class="muted" style="margin-top:4px">' + rows.length + ' items · ' + rows.filter(x => x.completed).length + ' finished · ' + mins(rows.reduce((a, x) => a + (+x.listen_seconds || 0), 0)) + ' listening in total</div></div>' + part('book', 'Book') + part('series', 'Series') + part('short', 'Shorts');
     } else {
       const a = await rpc('admin_activity', { p_days: days });
       if (view === 'members') {
@@ -430,13 +491,13 @@ const PAGES = {
           '</td><td>' + esc(m.last_item || '') + '<div class="muted">' + when(m.last_at) + '</div></td><td><button class="b2" data-m="' + i + '">Details</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No activity in this period yet. Activity appears as members open chapters and play episodes.</p>';
         body = body;
         main.dataset.members = JSON.stringify(a.members);
-      } else if (view === 'book' || view === 'series') {
+      } else if (view === 'book' || view === 'series' || view === 'short') {
         const r = a.items.filter(x => x.item_type === view);
-        body = r.length ? '<div class="tw"><table><thead><tr><th>' + (view === 'book' ? 'Chapter' : 'Episode') + '</th><th>Members</th><th>Opens</th><th>Listening</th><th>Finished</th><th>Last viewed</th></tr></thead><tbody>' +
+        body = r.length ? '<div class="tw"><table><thead><tr><th>' + (view === 'book' ? 'Chapter' : view === 'short' ? 'Short' : 'Episode') + '</th><th>Members</th><th>Opens</th><th>Listening</th><th>Finished</th><th>Last viewed</th></tr></thead><tbody>' +
           r.map(x => '<tr><td>' + esc(x.title) + '</td><td>' + x.members + '</td><td>' + x.opens + '</td><td>' + mins(x.listen_seconds) + '</td><td>' + x.completed + '</td><td>' + when(x.last_at) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">Nothing viewed in this period yet.</p>';
       } else {
         body = a.recent.length ? '<div class="tw"><table><thead><tr><th>When</th><th>Member</th><th>Viewed</th><th>Furthest</th><th>Listening</th></tr></thead><tbody>' +
-          a.recent.map(x => '<tr><td>' + when(x.last_at) + '</td><td>' + esc(x.name) + '</td><td>' + (x.item_type === 'book' ? '📖 ' : '🎧 ') + esc(x.title) + (x.completed ? ' <span class="pill">Finished</span>' : '') + '</td><td>' + bar(x.max_pct) + '</td><td>' + mins(x.listen_seconds) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No activity yet.</p>';
+          a.recent.map(x => '<tr><td>' + when(x.last_at) + '</td><td>' + esc(x.name) + '</td><td>' + (x.item_type === 'book' ? '📖 ' : x.item_type === 'short' ? '🎬 ' : '🎧 ') + esc(x.title) + (x.completed ? ' <span class="pill">Finished</span>' : '') + '</td><td>' + bar(x.max_pct) + '</td><td>' + mins(x.listen_seconds) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No activity yet.</p>';
       }
     }
     main.innerHTML = head + body;
@@ -592,7 +653,7 @@ async function go(k){
   me = await rpc('console_me');
   if (me.admin) {
     try { SEASONS = await rpc('admin_episodes'); } catch (e) {}
-    setTabs([['overview','Overview'],['members','Members'],['groups','Guided groups'],['keys','Book keys'],['payments','Payments'],['book','The book'],['series','The Series'],['activity','Activity'],['reviews','Reviews'],['pron','Pronunciation'],['settings','Settings']]);
+    setTabs([['overview','Overview'],['members','Members'],['groups','Guided groups'],['keys','Book keys'],['payments','Payments'],['book','The book'],['series','The Series'],['shorts','Shorts'],['activity','Activity'],['reviews','Reviews'],['pron','Pronunciation'],['settings','Settings']]);
     const h = location.hash.slice(1); go(PAGES[h] && h !== 'mygroups' ? h : 'overview');
   } else if (me.facilitator) {
     document.getElementById('ttl').textContent = 'My groups';

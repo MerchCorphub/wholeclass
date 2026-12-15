@@ -97,6 +97,10 @@
       au.addEventListener('seeking', () => { lastT = null; });
       window.addEventListener('pagehide', flush);
     },
+    shorts: () => rpc('list_shorts'),
+    shortUrl: async path => { const c = await sb(); return ok(await c.storage.from('shorts').createSignedUrl(path, 4 * 3600)).signedUrl; },
+    uploadShort: async (path, file) => { const c = await sb(); return ok(await c.storage.from('shorts').upload(path, file, { upsert: true, contentType: file.type || 'video/mp4', cacheControl: '3600' })); },
+    removeShortFile: async path => { const c = await sb(); return ok(await c.storage.from('shorts').remove([path])); },
     chapterAudio: n => rpc('chapter_audio', { p_n: n }),
     chapterAudioUrl: async path => { const c = await sb(); return ok(await c.storage.from('book-audio').createSignedUrl(path, 4 * 3600)).signedUrl; },
     uploadChapterAudio: async (path, file) => { const c = await sb(); return ok(await c.storage.from('book-audio').upload(path, file, { upsert: true, contentType: file.type || 'audio/mpeg', cacheControl: '3600' })); },

@@ -1,0 +1,3 @@
+-- WholeClass 0012: Series shorts (applied via Supabase as "series_shorts").
+-- series_shorts table (uploaded video in private 'shorts' bucket or a YouTube id; optional link to a Series episode),
+-- list_shorts / admin_shorts / admin_save_short / admin_delete_short, and the Activity tracker extended with item_type 'short'.
