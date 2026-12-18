@@ -1,0 +1,3 @@
+-- WholeClass 0013: shorts are public (applied via Supabase as "shorts_public").
+-- Anyone can list and watch published shorts without an account (anon storage policy + list_shorts granted to anon).
+-- Visitor views only increment series_shorts.visitor_views via count_short_view(); nothing about the visitor is stored.

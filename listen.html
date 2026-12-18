@@ -98,7 +98,17 @@ h1{font-family:'Sora',sans-serif;color:#01434B;font-size:28px;line-height:1.2;ma
   async function run(){
     const q = new URLSearchParams(location.search);
     const s = await WC.session();
-    if (!s) { main.innerHTML = '<p class="kicker">' + SERIES + '</p><h1>Season 1: The Missing Fit</h1><div class="note">The Series plays inside your WholeClass account. Episode 1 of every season is free.<br><a href="./" style="display:inline-block;margin-top:12px;background:#01434B;color:#fff;border-radius:999px;padding:11px 18px;font-weight:700;text-decoration:none">Sign in or create a free account</a>' + (q.get('short') ? '<p style="font-size:13px;color:#5A6478;margin:10px 0 0">Someone shared a free short with you. Sign in, then open the link again to watch it.</p>' : '') + '</div>'; return; }
+    if (!s) {
+      // not signed in: shorts are open to everyone; episodes need a free account
+      const wantsEp = q.get('ep') !== null && q.get('ep') !== '';
+      main.innerHTML = '<p class="kicker">C.P. Parker</p><h1 style="margin-bottom:4px">' + SERIES + '</h1>' +
+        '<p style="color:#5A6478;line-height:1.5;margin:0 0 6px">Audio seasons of real situations that show how holes shape the way we love, argue and choose. Season 1: The Missing Fit.</p>' +
+        '<div id="shortsBox"></div>' +
+        '<div class="note" style="margin-top:18px">' + (wantsEp ? '<b>Sign in to hear this episode.</b> ' : '') + 'Episodes play inside your free WholeClass account. Episode 1 of every season is free.<br>' +
+        '<a href="./" style="display:inline-block;margin-top:12px;background:#01434B;color:#fff;border-radius:999px;padding:11px 18px;font-weight:700;text-decoration:none">Sign in or create a free account</a></div>';
+      shortsRow([]);
+      return;
+    }
     const sq = +q.get('s') || 0, paid = q.get('paid');
     if (paid) {
       history.replaceState(null, '', 'listen.html' + (sq ? '?s=' + sq : ''));
@@ -180,6 +190,7 @@ h1{font-family:'Sora',sans-serif;color:#01434B;font-size:28px;line-height:1.2;ma
     v.querySelector('.x').onclick = close;
     v.addEventListener('click', e => { if (e.target === v) close(); });
     if (WC.track) WC.track('short', 0, x.n, 'open');
+    if (WC.rpc) WC.rpc('count_short_view', { p_n: x.n }).catch(() => {});
     const vid = v.querySelector('video');
     if (vid) { try { vid.src = await WC.shortUrl(x.video_path); if (WC.trackAudio) WC.trackAudio(vid, 'short', 0, x.n); vid.play().catch(() => {}); } catch (e) { v.querySelector('.box').innerHTML = '<p style="color:#fff;padding:20px">This video could not be loaded. Check your connection and try again.</p>'; } }
   }

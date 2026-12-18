@@ -412,7 +412,7 @@ const PAGES = {
       const v = se.season + ':' + e.n; return '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>S' + se.season + ' E' + e.n + (e.title ? ': ' + esc(e.title) : '') + '</option>'; }).join('')).join('');
     const dur = v => v ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : '';
     const shortLink = x => location.origin + location.pathname.replace(/admin(\.html)?$/, '').replace(/\/admin\/?$/, '/') + 'listen.html?short=' + x.n;
-    main.innerHTML = '<h2>Shorts</h2><p class="sub">Short videos at the top of the Series page. Free for every signed-in member. Link a short to an episode and members get a “Play the full episode” button under it. Views show in the Activity tab.</p>' +
+    main.innerHTML = '<h2>Shorts</h2><p class="sub">Short videos at the top of the Series page. Anyone can watch them, with or without an account. Link a short to an episode and members get a “Play the full episode” button under it. Views show in the Activity tab.</p>' +
       '<div class="card"><b style="color:#01434B">Add a short</b>' +
       '<label for="sT" style="margin-top:8px">Title</label><input id="sT" maxlength="120" placeholder="e.g. Everything but what I needed">' +
       '<div class="row" style="margin-top:4px"><div style="flex:1 1 240px"><label for="sF">Upload the video (MP4 or MOV)</label><input type="file" id="sF" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v"></div>' +
@@ -426,7 +426,7 @@ const PAGES = {
         '<div style="flex:1 1 240px"><label>Title</label><input data-k="title" value="' + esc(x.title) + '">' +
         '<label style="margin-top:6px">Goes with</label><select data-k="ep">' + epOpts(x.episode ? x.season + ':' + x.episode : '') + '</select>' +
         '<label style="margin-top:6px">Members can see it</label><select data-k="pub"><option value="1"' + (x.published ? ' selected' : '') + '>Visible</option><option value="0"' + (x.published ? '' : ' selected') + '>Hidden</option></select>' +
-        '<div class="muted" style="margin-top:6px">' + (x.youtube_id ? 'YouTube · <a href="https://youtube.com/shorts/' + esc(x.youtube_id) + '" target="_blank" rel="noopener">open</a>' : 'Uploaded video') + (x.duration_sec ? ' · ' + dur(x.duration_sec) : '') + ' · ' + x.views + ' member' + (x.views === 1 ? '' : 's') + ' watched · added ' + d(x.created_at) + '</div>' +
+        '<div class="muted" style="margin-top:6px">' + (x.youtube_id ? 'YouTube · <a href="https://youtube.com/shorts/' + esc(x.youtube_id) + '" target="_blank" rel="noopener">open</a>' : 'Uploaded video') + (x.duration_sec ? ' · ' + dur(x.duration_sec) : '') + ' · ' + x.views + ' member' + (x.views === 1 ? '' : 's') + ' and ' + (x.visitor_views || 0) + ' visitor view' + (x.visitor_views === 1 ? '' : 's') + ' · added ' + d(x.created_at) + '</div>' +
         '<label style="margin-top:8px">Link to this short</label><div style="display:flex;gap:8px"><input readonly data-link value="' + shortLink(x) + '" style="flex:1;min-width:0;font-size:13px;color:#4A5468" onclick="this.select()"><button class="b2" data-copy="' + x.id + '">Copy link</button></div>' +
         '<div style="display:flex;gap:8px;margin-top:8px"><button class="b" data-save="' + x.id + '">Save</button><button class="b2 danger" data-del="' + x.id + '">Delete</button></div><div data-m></div></div></div></div>').join('') : '<p class="muted">No shorts yet. Add your first one above.</p>');
     const f = id => document.getElementById(id);
