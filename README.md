@@ -25,3 +25,4 @@ A home-screen web app (PWA) for the 14-Day Discovery Class, inspired by *Know Yo
 ## Privacy
 
 Every table uses row-level security: members can read and write only their own rows. Access and payments change only through database functions.
+- thoughts.html: Daily thought page (today's thought, past thoughts, turn reminders on/off)

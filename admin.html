@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="./cloud.js?v=21"></script>
+<script src="./cloud.js?v=24"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#FBF7F0;color:#1C2434;font:15px/1.5 'Manrope',system-ui,sans-serif}
@@ -403,6 +403,64 @@ const PAGES = {
     };
   },
 
+  // ---------------- daily thoughts and push reminders ----------------
+  async thoughts(editId){
+    const [data, book, eps, shorts] = await Promise.all([rpc('admin_thoughts'), rpc('admin_book').catch(() => []), rpc('admin_episodes').catch(() => []), rpc('admin_shorts').catch(() => [])]);
+    const today = data.today, list = data.thoughts;
+    const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+    const taken = new Set(list.map(t => t.show_on));
+    let next = today; for (let i = 0; i < 400 && taken.has(next); i++) next = addDays(next, 1);
+    const ed = editId ? list.find(t => t.id === editId) : null;
+    const linkVal = t => !t || !t.link_type ? '' : t.link_type + ':' + (t.link_type === 'episode' ? t.link_season + ':' : '') + t.link_n;
+    const opts = sel => '<option value="">No link</option>' +
+      '<optgroup label="Book chapters">' + book.map(c => { const v = 'chapter:' + c.n; return '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + (c.n === 0 ? '' : 'Ch ' + c.n + ': ') + esc(c.title) + '</option>'; }).join('') + '</optgroup>' +
+      eps.map(se => '<optgroup label="Series · Season ' + se.season + ': ' + esc(se.title) + '">' + (se.episodes || []).filter(e => e.audio_path).map(e => { const v = 'episode:' + se.season + ':' + e.n; return '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>S' + se.season + ' E' + e.n + (e.title ? ': ' + esc(e.title) : '') + '</option>'; }).join('') + '</optgroup>').join('') +
+      (shorts.length ? '<optgroup label="Shorts">' + shorts.filter(x => x.published).map(x => { const v = 'short:' + x.n; return '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + esc(x.title) + '</option>'; }).join('') + '</optgroup>' : '');
+    const status = t => t.pushed_at ? '<span class="pill">Sent</span> <span class="muted">' + new Date(t.pushed_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' + t.push_sent + ' device' + (t.push_sent === 1 ? '' : 's') + (t.push_failed ? ' · ' + t.push_failed + ' unreachable' : '') + '</span>'
+      : t.show_on > today ? '<span class="pill gold">Scheduled</span> <span class="muted">goes out at 7:00 AM ET</span>'
+      : t.show_on === today ? '<span class="pill gold">Today</span> <span class="muted">' + (new Date().getUTCHours() >= 12 ? 'not sent yet — tap Send now' : 'goes out at 7:00 AM ET') + '</span>'
+      : '<span class="pill grey">Not sent</span> <span class="muted">shows in the app’s past thoughts</span>';
+    const card = t => '<div class="card" data-id="' + t.id + '"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="color:#01434B">' + fmt(t.show_on) + '</b><span>' + status(t) + '</span></div>' +
+      '<p style="font-family:Georgia,serif;font-size:16px;line-height:1.5;margin:8px 0 0">' + esc(t.thought) + '</p>' +
+      (t.verse_ref ? '<p class="muted" style="margin:6px 0 0;font-style:italic">' + (t.verse ? '“' + esc(t.verse) + '” ' : '') + '— ' + esc(t.verse_ref) + ' (NIV)</p>' : '') +
+      (t.link_title ? '<p class="muted" style="margin:6px 0 0">Links to: <b>' + esc(t.link_title) + '</b></p>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="b2" data-edit="' + t.id + '">Edit</button><button class="b2" data-test="' + t.id + '">Send a test to my devices</button>' +
+      (t.show_on <= today ? '<button class="b" data-send="' + t.id + '">' + (t.pushed_at ? 'Send again to everyone' : 'Send now to everyone') + '</button>' : '') + '<button class="b2 danger" data-del="' + t.id + '">Delete</button></div><div data-m></div></div>';
+    const upcoming = list.filter(t => t.show_on >= today).sort((a, b) => a.show_on < b.show_on ? -1 : 1), past = list.filter(t => t.show_on < today);
+    const f0 = ed || { show_on: next };
+    main.innerHTML = '<h2>Daily thoughts</h2><p class="sub">Schedule one positive thought per day. It shows on members’ home screen and on the Daily thought page, and is pushed as a notification at <b>7:00 AM Eastern</b> to members who turned on reminders. Days without a new thought keep showing the latest one.</p>' +
+      '<div class="card"><b>' + data.subscribers + '</b> member' + (data.subscribers === 1 ? ' has' : 's have') + ' reminders on (' + data.devices + ' device' + (data.devices === 1 ? '' : 's') + '). Members turn them on from More › Daily thought and reminders.</div>' +
+      '<div class="card" id="form"><b style="color:#01434B">' + (ed ? 'Edit the thought for ' + fmt(ed.show_on) : 'Add a thought') + '</b>' +
+      '<div class="row" style="margin-top:6px"><div style="flex:0 0 190px"><label for="tD">Date</label><input type="date" id="tD" value="' + f0.show_on + '"></div></div>' +
+      '<label for="tT" style="margin-top:6px">Thought <span class="muted" id="tC"></span></label><textarea id="tT" maxlength="400" rows="3" placeholder="One or two sentences of encouragement in your voice">' + esc(f0.thought || '') + '</textarea>' +
+      '<div class="row" style="margin-top:4px"><div style="flex:1 1 300px"><label for="tV">Bible verse, NIV (optional)</label><textarea id="tV" maxlength="500" rows="2" placeholder="Paste the verse text">' + esc(f0.verse || '') + '</textarea></div>' +
+      '<div style="flex:0 0 200px"><label for="tR">Reference</label><input id="tR" maxlength="60" placeholder="e.g. Philippians 4:13" value="' + esc(f0.verse_ref || '') + '"></div></div>' +
+      '<label for="tL" style="margin-top:4px">Link to (optional)</label><select id="tL">' + opts(linkVal(ed)) + '</select>' +
+      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="b" id="tGo">' + (ed ? 'Save changes' : 'Schedule it') + '</button>' + (ed ? '<button class="b2" id="tX">Cancel</button>' : '') + '</div><div id="tM"></div></div>' +
+      '<h3>Coming up (' + upcoming.length + ')</h3>' + (upcoming.length ? upcoming.map(card).join('') : '<p class="muted">Nothing scheduled. Add thoughts ahead of time and they go out on their own.</p>') +
+      (past.length ? '<h3>Past (' + past.length + ')</h3>' + past.map(card).join('') : '');
+    const f = id => document.getElementById(id);
+    const count = () => { f('tC').textContent = '(' + f('tT').value.length + '/400)'; }; f('tT').oninput = count; count();
+    if (f('tX')) f('tX').onclick = () => PAGES.thoughts();
+    f('tGo').onclick = async () => {
+      const [lt, a1, a2] = (f('tL').value || '').split(':');
+      try {
+        await rpc('admin_save_thought', { p_id: ed ? ed.id : null, p_show_on: f('tD').value, p_thought: f('tT').value, p_verse: f('tV').value, p_verse_ref: f('tR').value,
+          p_link_type: lt || null, p_link_season: lt === 'episode' ? +a1 : null, p_link_n: lt ? +(lt === 'episode' ? a2 : a1) : null });
+        const d0 = f('tD').value;
+        msg(f('tM'), d0 === today && new Date().getUTCHours() >= 12 ? 'Saved. Today’s 7:00 AM notification time has passed, so tap Send now on it to push it today.' : 'Saved. It goes out on ' + fmt(d0) + ' at 7:00 AM ET.', true);
+        setTimeout(() => PAGES.thoughts(), 1400);
+      } catch (e) { msg(f('tM'), errMsg(e)); }
+    };
+    main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { PAGES.thoughts(b.dataset.edit).then(() => { const el = document.getElementById('form'); if (el) el.scrollIntoView({ block: 'start' }); }); });
+    const box = b => b.closest('[data-id]').querySelector('[data-m]');
+    const report = r => r.devices === 0 ? 'No devices have reminders turned on yet.' : 'Sent to ' + r.sent + ' of ' + r.devices + ' device' + (r.devices === 1 ? '' : 's') + (r.removed ? '. ' + r.removed + ' old device' + (r.removed === 1 ? ' was' : 's were') + ' removed' : '') + '.';
+    main.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await WC.sendThought(b.dataset.test, 'test'); msg(box(b), r.devices ? 'Test sent to your ' + r.sent + ' device' + (r.sent === 1 ? '' : 's') + '. Check your phone.' : 'You don’t have reminders on yet. On your phone, open More › Daily thought and reminders and tap Turn on reminders, then try again.', !!r.devices); } catch (e) { msg(box(b), errMsg(e)); } b.disabled = false; });
+    main.querySelectorAll('[data-send]').forEach(b => armed(b, 'Tap again to send to everyone', async () => { try { const r = await WC.sendThought(b.dataset.send, 'send'); msg(box(b), report(r), true); setTimeout(() => PAGES.thoughts(), 2200); } catch (e) { msg(box(b), errMsg(e)); } }));
+    main.querySelectorAll('[data-del]').forEach(b => armed(b, 'Tap again to delete', async () => { try { await rpc('admin_delete_thought', { p_id: b.dataset.del }); PAGES.thoughts(); } catch (e) { msg(box(b), errMsg(e)); } }));
+  },
+
   // ---------------- shorts: short videos on the Series page ----------------
   async shorts(){
     const [list, seasons] = await Promise.all([rpc('admin_shorts'), rpc('admin_episodes').catch(() => SEASONS)]);
@@ -660,7 +718,7 @@ async function go(k){
   me = await rpc('console_me');
   if (me.admin) {
     try { SEASONS = await rpc('admin_episodes'); } catch (e) {}
-    setTabs([['overview','Overview'],['members','Members'],['groups','Guided groups'],['keys','Book keys'],['payments','Payments'],['book','The book'],['series','The Series'],['shorts','Shorts'],['activity','Activity'],['reviews','Reviews'],['pron','Pronunciation'],['settings','Settings']]);
+    setTabs([['overview','Overview'],['members','Members'],['groups','Guided groups'],['keys','Book keys'],['payments','Payments'],['book','The book'],['series','The Series'],['shorts','Shorts'],['thoughts','Daily thoughts'],['activity','Activity'],['reviews','Reviews'],['pron','Pronunciation'],['settings','Settings']]);
     const h = location.hash.slice(1); go(PAGES[h] && h !== 'mygroups' ? h : 'overview');
   } else if (me.facilitator) {
     document.getElementById('ttl').textContent = 'My groups';

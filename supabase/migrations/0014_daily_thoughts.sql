@@ -1,0 +1,7 @@
+-- WholeClass 0014: daily thoughts and push reminders (applied via Supabase as "daily_thoughts",
+-- "daily_push_server" and "daily_push_schedule").
+-- daily_thoughts: one per day (Eastern), thought + optional NIV verse/reference + optional link (chapter, episode, short).
+-- push_subscriptions: one row per member device that turned reminders on.
+-- Push keys and the schedule key are stored in Supabase Vault (wc_vapid_public, wc_vapid_private, wc_cron_secret).
+-- pg_cron job "wholeclass-daily-thought" runs at 11:00 and 12:00 UTC and calls the daily-push function,
+-- which sends today's thought once, at 7:00 AM Eastern. Admins can also Send now or send a test to their own devices.

@@ -19,7 +19,7 @@
 <body>
 <x-dc>
 <helmet>
-<script src="./cloud.js?v=21"></script>
+<script src="./cloud.js?v=24"></script>
 <script src="./reviews.js?v=21"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -297,6 +297,13 @@ html,body{background:#01262B}
         <sc-for list="{{ dayTicks }}" as="t" hint-placeholder-count="14"><i style="{{ t.style }}"></i></sc-for>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:#5A6478;margin:6px 0 16px"><span>Mirror</span><span>Surface</span><span>Pattern</span><span>Core</span><span>Map</span></div>
+      <sc-if value="{{ hasThought }}" hint-placeholder-val="{{ false }}">
+      <a href="thoughts.html" style="display:block;text-decoration:none;background:#fff;border:1px solid #EADFCB;border-left:4px solid #E9B53F;border-radius:16px;padding:13px 15px;margin:0 0 16px">
+        <div style="font-family:'Sora',sans-serif;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8A5A00">☀ Today's thought</div>
+        <div style="font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.45;color:#2A3446;margin-top:5px">{{ thoughtText }}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px"><span style="font-size:12px;font-weight:700;color:#5A6478">{{ thoughtRef }}</span><span style="font-size:12.5px;font-weight:800;color:#0E6B6B">Open ›</span></div>
+      </a>
+      </sc-if>
 
       <div style="background:#01434B;border-radius:20px;padding:18px;color:#fff">
         <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:'Sora',sans-serif;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#E9B53F">Today's session</span><span style="font-size:12.5px;color:#CFE3E1">about {{ todayMin }} min</span></div>
@@ -667,6 +674,7 @@ html,body{background:#01262B}
         <button style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:none;border-bottom:1px solid #EEF1F6;padding:14px 15px;cursor:pointer;text-align:left" onClick="{{ toUnlockMore }}"><span><span style="display:block;font-weight:700;font-size:14px;color:#01434B">Class access</span><span style="display:block;font-size:12.5px;color:#5A6478">{{ accessLabel }}</span></span><span style="font-size:13px;font-weight:700;color:#0E6B6B">Manage</span></button>
         <button style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:none;border-bottom:1px solid #EEF1F6;padding:14px 15px;cursor:pointer;text-align:left" onClick="{{ exportData }}"><span><span style="display:block;font-weight:700;font-size:14px;color:#01434B">My data</span><span style="display:block;font-size:12.5px;color:#5A6478">Export or delete everything</span></span><span style="font-size:13px;font-weight:700;color:#0E6B6B">Export</span></button>
         <button style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:none;border-bottom:1px solid #EEF1F6;padding:14px 15px;cursor:pointer;text-align:left" onClick="{{ eraseTap }}"><span><span style="display:block;font-weight:700;font-size:14px;color:#8A1F11">{{ eraseLabel }}</span><span style="display:block;font-size:12.5px;color:#5A6478">{{ eraseSub }}</span></span><span style="font-size:13px;font-weight:700;color:#8A1F11">{{ eraseCta }}</span></button>
+        <a href="thoughts.html" style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #EEF1F6;padding:14px 15px;text-decoration:none"><span><span style="display:block;font-weight:700;font-size:14px;color:#01434B">Daily thought and reminders</span><span style="display:block;font-size:12.5px;color:#5A6478">Today's thought, past thoughts, 7:00 AM notifications</span></span><span style="font-size:13px;font-weight:700;color:#0E6B6B">Open</span></a>
         <button style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:none;border-bottom:1px solid #EEF1F6;padding:14px 15px;cursor:pointer;text-align:left" onClick="{{ feedbackTap }}"><span><span style="display:block;font-weight:700;font-size:14px;color:#01434B">Tell us how to improve</span><span style="display:block;font-size:12.5px;color:#5A6478">Private feedback to the WholeClass team</span></span><span style="font-size:13px;font-weight:700;color:#0E6B6B">Write</span></button>
         <a href="reviews.html?c=class" style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #EEF1F6;padding:14px 15px;text-decoration:none"><span><span style="display:block;font-weight:700;font-size:14px;color:#01434B">Member reviews</span><span style="display:block;font-size:12.5px;color:#5A6478">What members say about the Discovery Class</span></span><span style="font-size:13px;font-weight:700;color:#0E6B6B">Read</span></a>
         <button style="display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:none;border-bottom:1px solid #EEF1F6;padding:14px 15px;cursor:pointer;text-align:left" onClick="{{ openAbout }}"><span><span style="display:block;font-weight:700;font-size:14px;color:#01434B">About WholeClass</span><span style="display:block;font-size:12.5px;color:#5A6478">Mission, vision and core values</span></span><span style="font-size:13px;font-weight:700;color:#0E6B6B">Read</span></button>
@@ -822,7 +830,7 @@ class Component extends DCLogic {
       screen:'loading', faith:'biblical', agree:false,
       real:false, member:null, access:null, price:20, lastDone:null,
       authMode:'up', aFirst:'', aLast:'', aEmail:'', aPw:'', authErr:'', authMsg:'', busy:false,
-      codeMode:'key', codeVal:'', codeErr:'', codeFrom:'unlock', gift:null, eraseArm:false, pendingSeat:null, completedAt:null, classRev:null,
+      codeMode:'key', codeVal:'', codeErr:'', codeFrom:'unlock', gift:null, eraseArm:false, pendingSeat:null, completedAt:null, classRev:null, thought:null,
       quickStep:0, base:{}, mid:{}, fin:{}, sev:{}, sight:{},
       day:1, unlocked:false, sample:false, lightUsed:0, done:{},
       sess:null, finalStep:0, finalTop:null,
@@ -899,7 +907,7 @@ class Component extends DCLogic {
       WC.rpc('course_reviews',{p_course:'class', p_season:0, p_hole:null, p_limit:3, p_offset:0}).then(r=>this.setState({classRev:r})).catch(()=>{});
       const ses=await WC.session();
       if(reset && ses){ this.setState({screen:'newpw'}); return; }
-      if(ses){ await this.loadAccount(); }
+      if(ses){ await this.loadAccount(); WC.todayThought().then(t=>this.setState({thought:t||null})).catch(()=>{}); }
       else this.setState({screen:'welcome'});
       if(ses && paid){ this.toast('Confirming your payment…'); try{ const r=await WC.confirmPayment(paid); if(r.status==='paid'){ await this.refreshAccess(); this.setState({screen:'home'}); this.toast('Payment received. Your class is open.'); } else this.toast('That payment did not go through.'); }catch(e){ this.toast(this.err(e)); } }
       if(ses && canceled) this.toast('Payment canceled. Nothing was charged.');
@@ -1314,6 +1322,8 @@ class Component extends DCLogic {
       keystoneName:keystone,
       letterParts:this.LETTER.map((p,i)=>({...p, n:i+1, id:`ltr${p.key}`, v:s.letter[p.key]||'', set:e=>this.setState(st=>({letter:{...st.letter,[p.key]:e.target.value}}))})),
       finishChallenge:()=>{ this.setState({done:{...s.done,14:true}, completedAt:s.completedAt||new Date().toISOString(), lastDone:this.today(), screen:'done'}); if(s.real && !s.sample) setTimeout(()=>this.openReview(), 800); },
+      hasThought: !!(s.thought && s.thought.thought && !s.sample), thoughtText: s.thought ? s.thought.thought : '',
+      thoughtRef: s.thought && s.thought.verse_ref ? `${s.thought.verse_ref} (NIV)` : '', hasThoughtRef: !!(s.thought && s.thought.verse_ref),
       writeReview:()=>this.openReview(), seeSeason1:()=>this.openCrossSell(), feedbackTap:()=>this.openFeedback(),
       hasClassRev: !!(s.classRev && s.classRev.count), noClassRev: !(s.classRev && s.classRev.count),
       classRevAvg: s.classRev && s.classRev.count ? Number(s.classRev.average).toFixed(1) : '',

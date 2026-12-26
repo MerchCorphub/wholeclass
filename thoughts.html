@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily thought · WholeClass</title>
+<meta name="theme-color" content="#01434B">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
+<link rel="manifest" href="manifest.json?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&family=Lora:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<script src="./cloud.js?v=24"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#FEF9F2;color:#2A3446;font-family:'Manrope',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:#01434B;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+header a{color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:6px 4px}
+header .t{flex:1;font-family:'Sora',sans-serif;font-size:14px;font-weight:700;text-align:center}
+main{max-width:640px;margin:0 auto;padding:20px 20px 80px}
+.kicker{font-family:'Sora',sans-serif;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8A5A00;margin:0}
+.today{background:#01434B;color:#fff;border-radius:22px;padding:24px 22px;margin-top:6px}
+.today .kicker{color:#E9B53F}
+.today .th{font-family:'Lora',Georgia,serif;font-size:22px;line-height:1.45;margin:12px 0 0}
+.verse{margin-top:16px;border-left:3px solid #E9B53F;padding:2px 0 2px 12px;font-family:'Lora',Georgia,serif;font-style:italic;font-size:15.5px;line-height:1.55;color:#CFE3E1}
+.verse b{display:block;font-family:'Manrope',sans-serif;font-style:normal;font-size:12.5px;font-weight:800;color:#E9B53F;margin-top:6px;letter-spacing:.04em}
+.go{display:inline-block;margin-top:18px;border-radius:999px;padding:12px 18px;background:linear-gradient(135deg,#E9B53F,#C48504);color:#2A1C00;font-weight:800;text-decoration:none;font-size:14px}
+.card{background:#fff;border:1px solid #EADFCB;border-radius:18px;padding:18px;margin-top:16px}
+.card h2{font-family:'Sora',sans-serif;color:#01434B;font-size:17px;margin:0 0 4px}
+.card p{margin:0;font-size:14px;line-height:1.5;color:#4A5468}
+.btn{display:inline-block;border:none;border-radius:999px;padding:12px 18px;font:700 14px 'Sora',sans-serif;cursor:pointer;margin-top:12px;background:#01434B;color:#fff}
+.btn2{background:#fff;color:#01434B;border:1.5px solid #01434B}
+.btn:disabled{opacity:.6}
+.msg{border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13.5px;line-height:1.45}
+.msg.ok{background:#E3F2F1;color:#0A5656}.msg.err{background:#FDECEA;color:#8A1F11}
+.past{margin-top:22px}
+.past h2{font-family:'Sora',sans-serif;color:#01434B;font-size:17px;margin:0 0 6px}
+.p{background:#fff;border:1px solid #EADFCB;border-radius:16px;padding:14px 16px;margin-top:8px}
+.p.hl{border-color:#E9B53F;box-shadow:0 0 0 2px #E9B53F33}
+.p .d{font-size:12px;font-weight:800;color:#8A5A00;letter-spacing:.04em;text-transform:uppercase}
+.p .tx{font-family:'Lora',Georgia,serif;font-size:16px;line-height:1.5;margin-top:4px;color:#2A3446}
+.p .vr{font-size:13px;color:#5A6478;margin-top:6px;font-style:italic}
+.p a{display:inline-block;margin-top:6px;font-weight:800;color:#0E6B6B;text-decoration:none;font-size:13.5px}
+ol.steps{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.6;color:#4A5468}
+</style>
+</head>
+<body>
+<header><a href="./" aria-label="Back to WholeClass">‹ WholeClass</a><div class="t">Daily thought</div><span style="width:80px"></span></header>
+<main id="main"><p>Loading today’s thought…</p></main>
+<script>
+(function(){
+  const main = document.getElementById('main');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const short = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const linkBtn = (t, cls) => { const h = WC.thoughtLink(t); return h && t.link_title ? '<a class="' + cls + '" href="' + h + '">' + (t.link_type === 'short' ? '▶ Watch: ' : t.link_type === 'episode' ? '🎧 Listen: ' : '📖 Read: ') + esc(t.link_title.replace(/^Short: /, '')) + ' ›</a>' : ''; };
+
+  async function remindersCard(){
+    const box = document.getElementById('rem'); if (!box) return;
+    let st = 'unsupported'; try { st = await WC.pushStatus(); } catch (e) {}
+    const head = '<h2>🔔 Daily reminders</h2>';
+    if (st === 'on') box.innerHTML = head + '<p>Reminders are on for this device. Each morning at 7:00 AM Eastern you’ll get the day’s thought.</p><button class="btn btn2" id="off">Turn off on this device</button><div id="rm"></div>';
+    else if (st === 'needs-home-screen') box.innerHTML = head + '<p>On iPhone and iPad, reminders work once WholeClass is on your Home Screen:</p><ol class="steps"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open WholeClass from the new icon, come back to this page and tap <b>Turn on reminders</b>.</li></ol>';
+    else if (st === 'blocked') box.innerHTML = head + '<p>Notifications are blocked for WholeClass on this device. Turn them on in your phone or browser settings for wholeclass.app, then come back and tap Turn on reminders.</p><button class="btn" id="on">Turn on reminders</button><div id="rm"></div>';
+    else if (st === 'unsupported') box.innerHTML = head + '<p>This browser can’t receive notifications. You can still read the daily thought here and on your home screen in the app.</p>';
+    else box.innerHTML = head + '<p>Get the day’s thought as a notification every morning at 7:00 AM Eastern. You can turn it off any time.</p><button class="btn" id="on">Turn on reminders</button><div id="rm"></div>';
+    const on = document.getElementById('on'), off = document.getElementById('off'), rm = () => document.getElementById('rm');
+    if (on) on.onclick = async () => { on.disabled = true; try { await WC.enablePush(); remindersCard(); } catch (e) { on.disabled = false; rm().innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; } };
+    if (off) off.onclick = async () => { off.disabled = true; try { await WC.disablePush(); remindersCard(); } catch (e) { off.disabled = false; rm().innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; } };
+  }
+
+  async function run(){
+    const s = await WC.session();
+    if (!s) { main.innerHTML = '<p class="kicker">WholeClass</p><h1 style="font-family:Sora,sans-serif;color:#01434B">Daily thought</h1><div class="card"><p>Sign in to read today’s thought and turn on daily reminders.</p><a class="btn" style="text-decoration:none" href="./">Sign in or create a free account</a></div>'; return; }
+    const want = new URLSearchParams(location.search).get('d');
+    const [t, past] = await Promise.all([WC.todayThought(), WC.pastThoughts(30)]);
+    const rest = (past || []).filter(p => !t || p.id !== t.id);
+    main.innerHTML = (t ? '<div class="today"><p class="kicker">Today’s thought · ' + esc(day(t.show_on)) + '</p><p class="th">' + esc(t.thought) + '</p>' +
+        (t.verse ? '<div class="verse">“' + esc(t.verse) + '”' + (t.verse_ref ? '<b>' + esc(t.verse_ref) + ' (NIV)</b>' : '') + '</div>' : (t.verse_ref ? '<div class="verse"><b>' + esc(t.verse_ref) + ' (NIV)</b></div>' : '')) +
+        linkBtn(t, 'go') + '</div>'
+      : '<div class="today"><p class="kicker">Daily thought</p><p class="th">The first daily thought is on its way. Check back soon.</p></div>') +
+      '<div class="card" id="rem"></div>' +
+      (rest.length ? '<div class="past"><h2>Earlier thoughts</h2>' + rest.map(p => '<div class="p' + (p.show_on === want ? ' hl' : '') + '" id="d-' + p.show_on + '"><div class="d">' + esc(short(p.show_on)) + '</div><div class="tx">' + esc(p.thought) + '</div>' +
+        (p.verse_ref ? '<div class="vr">' + (p.verse ? '“' + esc(p.verse) + '” ' : '') + '— ' + esc(p.verse_ref) + ' (NIV)</div>' : '') + linkBtn(p, '') + '</div>').join('') + '</div>' : '');
+    remindersCard();
+    if (want) { const el = document.getElementById('d-' + want); if (el) el.scrollIntoView({ block: 'center' }); }
+  }
+  run().catch(e => { main.innerHTML = '<h1>Could not load the daily thought</h1><p>' + esc(e.message || e) + '</p>'; });
+})();
+</script>
+</body>
+</html>

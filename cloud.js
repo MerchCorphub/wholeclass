@@ -67,6 +67,47 @@
   async function checkout(product, season) { const d = await pay('checkout', product ? (season ? { product, season } : { product }) : {}); location.href = d.url; }
   async function confirmPayment(id) { return pay('confirm', { session_id: id }); }
 
+  // ---------- Daily thoughts and push reminders ----------
+  const b64ToBytes = b => { const p = '='.repeat((4 - b.length % 4) % 4), s = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, ch => ch.charCodeAt(0)); };
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  async function swReg() { if (!('serviceWorker' in navigator)) return null; try { await navigator.serviceWorker.register('sw.js'); } catch (e) {} return navigator.serviceWorker.ready; }
+  async function pushStatus() {
+    // 'unsupported' | 'needs-home-screen' (iPhone outside the home-screen app) | 'blocked' | 'on' | 'off'
+    if (isIOS() && !isStandalone()) return 'needs-home-screen';
+    if (!pushSupported()) return 'unsupported';
+    if (Notification.permission === 'denied') return 'blocked';
+    const reg = await swReg(); const sub = reg && await reg.pushManager.getSubscription();
+    return sub && Notification.permission === 'granted' ? 'on' : 'off';
+  }
+  async function enablePush() {
+    if (!pushSupported()) throw new Error('This browser can’t receive notifications.');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Notifications are blocked for WholeClass. Turn them on in your phone or browser settings.' : 'Notifications were not turned on.');
+    const reg = await swReg(), key = await rpc('push_public_key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    const j = sub.toJSON();
+    await rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent });
+    return 'on';
+  }
+  async function disablePush() {
+    const reg = await swReg(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { try { await rpc('delete_push_subscription', { p_endpoint: sub.endpoint }); } catch (e) {} await sub.unsubscribe(); }
+    return 'off';
+  }
+  async function sendThought(thoughtId, mode) {
+    const s = await session(); if (!s) throw new Error('Please sign in again.');
+    const r = await fetch(URL_ + '/functions/v1/daily-push', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token, apikey: KEY_ },
+      body: JSON.stringify({ mode: mode === 'test' ? 'test' : 'send', thought_id: thoughtId }) });
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(d.error || 'The notification could not be sent.');
+    return d;
+  }
+  const thoughtLink = t => !t || !t.link_type ? null : t.link_type === 'chapter' ? 'read.html?ch=' + t.link_n : t.link_type === 'episode' ? 'listen.html?s=' + t.link_season + '&ep=' + t.link_n : 'listen.html?short=' + t.link_n;
+
   window.WC = { session, onAuth, signUp, signIn, signOut, resetPassword, setPassword, ensureMember, loadProgress, saveProgress, saveDay, updateMember,
     access, price, interest, checkout, confirmPayment,
     redeemKey: code => rpc('redeem_book_key', { p_code: code }),
@@ -97,6 +138,8 @@
       au.addEventListener('seeking', () => { lastT = null; });
       window.addEventListener('pagehide', flush);
     },
+    todayThought: () => rpc('today_thought'), pastThoughts: n => rpc('past_thoughts', { p_limit: n || 30 }), thoughtLink,
+    pushStatus, enablePush, disablePush, sendThought, isIOS, isStandalone,
     shorts: () => rpc('list_shorts'),
     shortUrl: async path => { const c = await sb(); return ok(await c.storage.from('shorts').createSignedUrl(path, 4 * 3600)).signedUrl; },
     uploadShort: async (path, file) => { const c = await sb(); return ok(await c.storage.from('shorts').upload(path, file, { upsert: true, contentType: file.type || 'video/mp4', cacheControl: '3600' })); },
