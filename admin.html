@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="./cloud.js?v=24"></script>
+<script src="./cloud.js?v=25"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#FBF7F0;color:#1C2434;font:15px/1.5 'Manrope',system-ui,sans-serif}
@@ -94,6 +94,41 @@ function armed(btn, label, fn){ // two-tap confirmation, no browser dialogs
 
 const PAGES = {
   // ---------------- overview ----------------
+  // ---------------- private daily reminder (admins only) ----------------
+  async _purpose(host, editing){
+    const r = await rpc('admin_get_reminder');
+    const quotes = [...(r.body || '').matchAll(/\u201c([^\u201d]+)\u201d/g)].map(m => m[1].trim());
+    const t0 = new Date(r.today + 'T12:00:00'), doy = Math.round((t0 - new Date(t0.getFullYear(), 0, 0)) / 864e5);
+    const todayLine = quotes.length ? quotes[doy % quotes.length] : '';
+    const render = body => { const out = []; let list = null;
+      body.split('\n').forEach(raw => { const l = raw.trim(); if (!l) return;
+        if (/^[*\-•]\s+/.test(l)) { if (!list) { list = []; out.push(list); } list.push(l.replace(/^[*\-•]\s+/, '')); return; }
+        list = null;
+        if (/^\u201c.*\u201d$/.test(l)) out.push('<p style="font-family:Georgia,serif;font-style:italic;color:#8A5A00;border-left:3px solid #E9B53F;padding-left:10px;margin:8px 0">' + esc(l) + '</p>');
+        else if (/^\d+\.\s/.test(l) || (l.length < 60 && !/[.?!:,]$/.test(l))) out.push('<p style="font-family:Sora,sans-serif;font-weight:700;color:#01434B;margin:14px 0 4px">' + esc(l) + '</p>');
+        else out.push('<p style="margin:4px 0;line-height:1.55">' + esc(l) + '</p>'); });
+      return out.map(x => Array.isArray(x) ? '<ul style="margin:4px 0 8px;padding-left:20px;line-height:1.55">' + x.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : x).join(''); };
+    if (editing) {
+      host.innerHTML = '<div class="card" style="border-left:4px solid #E9B53F"><b style="color:#01434B">Edit your private daily reminder</b><p class="muted" style="margin:4px 0 8px">Only admins see this. Lines in curly quotes (“ ”) take turns as your 7:00 AM notification, one per day.</p>' +
+        '<label for="pT">Title</label><input id="pT" value="' + esc(r.title) + '"><label for="pB" style="margin-top:6px">Text</label><textarea id="pB" rows="18" style="font-family:inherit">' + esc(r.body) + '</textarea>' +
+        '<label class="row" style="align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="pP" style="width:auto"' + (r.push_enabled ? ' checked' : '') + '> Send me one line as a notification every morning at 7:00 AM ET</label>' +
+        '<div style="display:flex;gap:8px;margin-top:10px"><button class="b" id="pS">Save</button><button class="b2" id="pX">Cancel</button></div><div id="pM"></div></div>';
+      host.querySelector('#pX').onclick = () => PAGES._purpose(host);
+      host.querySelector('#pS').onclick = async () => { try { await rpc('admin_save_reminder', { p_title: host.querySelector('#pT').value, p_body: host.querySelector('#pB').value, p_push: host.querySelector('#pP').checked }); PAGES._purpose(host); } catch (e) { msg(host.querySelector('#pM'), errMsg(e)); } };
+      return;
+    }
+    const open = (() => { try { return sessionStorage.getItem('wc-purpose-open') === '1'; } catch (e) { return false; } })();
+    host.innerHTML = '<div class="card" style="border-left:4px solid #E9B53F;background:#FFFCF5"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><b style="color:#01434B;font-family:Sora,sans-serif">☀ ' + esc(r.title) + '</b><span class="muted" style="font-size:12px">Private · only admins see this</span></div>' +
+      (todayLine ? '<p style="font-family:Georgia,serif;font-size:18px;line-height:1.45;font-style:italic;color:#2A3446;margin:10px 0 4px">“' + esc(todayLine) + '”</p><p class="muted" style="margin:0;font-size:12.5px">Today’s line' + (r.push_enabled ? ' · sent to your devices at 7:00 AM ET' + (r.devices ? '' : ' once you turn on reminders') : ' · notifications off') + '</p>' : '') +
+      '<div id="pFull" style="margin-top:8px;' + (open ? '' : 'display:none') + '">' + render(r.body || '') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="b2" id="pO">' + (open ? 'Hide full reminder' : 'Read full reminder') + '</button><button class="b2" id="pE">Edit</button>' +
+      (r.devices ? '<button class="b2" id="pN">Send to my devices now</button>' : '') + '</div><div id="pM"></div></div>';
+    host.querySelector('#pO').onclick = () => { const f = host.querySelector('#pFull'), show = f.style.display === 'none'; f.style.display = show ? '' : 'none'; host.querySelector('#pO').textContent = show ? 'Hide full reminder' : 'Read full reminder'; try { sessionStorage.setItem('wc-purpose-open', show ? '1' : '0'); } catch (e) {} };
+    host.querySelector('#pE').onclick = () => PAGES._purpose(host, true);
+    const n = host.querySelector('#pN');
+    if (n) n.onclick = async () => { n.disabled = true; try { const x = await WC.sendThought(null, 'reminder-test'); msg(host.querySelector('#pM'), x.reminder ? (x.reminder.devices === 1 ? 'Sent to your device' : 'Sent to ' + x.reminder.sent + ' of your ' + x.reminder.devices + ' devices') + ': “' + x.reminder.line + '”' : 'Nothing was sent.', !!x.reminder); } catch (e) { msg(host.querySelector('#pM'), errMsg(e)); } n.disabled = false; };
+  },
+
   async overview(){
     const o = await rpc('admin_overview');
     const k = o.by_kind || {};
@@ -109,6 +144,7 @@ const PAGES = {
         (Object.keys(k).length ? Object.entries(k).map(([a, n]) => esc(KIND[a] || a) + ': <b>' + n + '</b>').join(' · ') : 'Nobody has opened the class yet.') + '</p></div>' +
       '<div class="card"><b style="color:#01434B">Where members are in the 14 days</b><div class="bars" aria-label="Members by current day">' +
         days.map((n, i) => '<div style="height:' + Math.round(n / max * 100) + '%" title="Day ' + (i + 1) + ': ' + n + '"><small>' + (i + 1) + '</small></div>').join('') + '</div><div style="height:22px"></div></div>';
+    if (me && me.admin) { const host = document.createElement('div'); main.querySelector('h2').after(host); PAGES._purpose(host).catch(() => { host.remove(); }); }
   },
 
   // ---------------- members ----------------

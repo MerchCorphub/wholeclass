@@ -101,7 +101,7 @@
     const s = await session(); if (!s) throw new Error('Please sign in again.');
     const r = await fetch(URL_ + '/functions/v1/daily-push', { method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token, apikey: KEY_ },
-      body: JSON.stringify({ mode: mode === 'test' ? 'test' : 'send', thought_id: thoughtId }) });
+      body: JSON.stringify({ mode: ['test', 'reminder-test'].includes(mode) ? mode : 'send', thought_id: thoughtId }) });
     let d = {}; try { d = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(d.error || 'The notification could not be sent.');
     return d;

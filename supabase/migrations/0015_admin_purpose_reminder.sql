@@ -1,0 +1,3 @@
+-- WholeClass 0015: private daily reminder for admins (applied via Supabase as "admin_purpose_reminder").
+-- admin_reminder (single row: title, body, push_enabled, last_pushed_on). Shown only in the console Overview.
+-- The 7:00 AM daily-push run also sends one curly-quoted line from the body per day to admin devices only.
