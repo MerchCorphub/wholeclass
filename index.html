@@ -297,6 +297,13 @@ html,body{background:#01262B}
         <sc-for list="{{ dayTicks }}" as="t" hint-placeholder-count="14"><i style="{{ t.style }}"></i></sc-for>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:#5A6478;margin:6px 0 16px"><span>Mirror</span><span>Surface</span><span>Pattern</span><span>Core</span><span>Map</span></div>
+      <sc-if value="{{ hasReminder }}" hint-placeholder-val="{{ false }}">
+      <button style="display:block;width:100%;text-align:left;cursor:pointer;background:#01434B;border:none;border-radius:16px;padding:14px 16px;margin:0 0 12px;color:#fff" onClick="{{ openReminder }}">
+        <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-family:'Sora',sans-serif;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#E9B53F">☀ {{ reminderTitle }}</span><span style="font-size:11px;color:#9CC7C4;font-weight:700">Only you see this</span></div>
+        <div style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:17px;line-height:1.45;margin-top:6px">{{ reminderLine }}</div>
+        <div style="text-align:right;font-size:12.5px;font-weight:800;color:#E9B53F;margin-top:6px">Read my full reminder ›</div>
+      </button>
+      </sc-if>
       <sc-if value="{{ hasThought }}" hint-placeholder-val="{{ false }}">
       <a href="thoughts.html" style="display:block;text-decoration:none;background:#fff;border:1px solid #EADFCB;border-left:4px solid #E9B53F;border-radius:16px;padding:13px 15px;margin:0 0 16px">
         <div style="font-family:'Sora',sans-serif;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8A5A00">☀ Today's thought</div>
@@ -717,6 +724,19 @@ html,body{background:#01262B}
     </sc-for>
   </nav>
 
+  <sc-if value="{{ reminderOpen }}" hint-placeholder-val="{{ false }}">
+  <div role="dialog" aria-label="{{ reminderTitle }}" style="position:absolute;inset:0;z-index:40;background:#FEF9F2;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;background:#01434B;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px">
+      <span style="font-family:'Sora',sans-serif;font-weight:700;font-size:15px">☀ {{ reminderTitle }}</span>
+      <button style="border:none;background:rgba(255,255,255,.15);color:#fff;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer" onClick="{{ closeReminder }}">Close</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:18px 20px 40px">
+      <div style="background:#01434B;color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:10px"><div style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#E9B53F">Today's line</div><div style="font-family:Georgia,serif;font-style:italic;font-size:18px;line-height:1.45;margin-top:6px">{{ reminderLine }}</div></div>
+      <sc-for list="{{ reminderLines }}" as="l" hint-placeholder-count="8"><p style="{{ l.st }}">{{ l.t }}</p></sc-for>
+      <p style="margin-top:22px;font-size:12px;color:#5A6478">Private to admins. Edit it in your console Overview.</p>
+    </div>
+  </div>
+  </sc-if>
   <div style="position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY({{ toastY }});opacity:{{ toastOpacity }};transition:all .25s;background:#01434B;color:#fff;padding:11px 18px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;pointer-events:none;max-width:340px;overflow:hidden;text-overflow:ellipsis" role="status">{{ toastText }}</div>
 
 </div>
@@ -830,7 +850,7 @@ class Component extends DCLogic {
       screen:'loading', faith:'biblical', agree:false,
       real:false, member:null, access:null, price:20, lastDone:null,
       authMode:'up', aFirst:'', aLast:'', aEmail:'', aPw:'', authErr:'', authMsg:'', busy:false,
-      codeMode:'key', codeVal:'', codeErr:'', codeFrom:'unlock', gift:null, eraseArm:false, pendingSeat:null, completedAt:null, classRev:null, thought:null,
+      codeMode:'key', codeVal:'', codeErr:'', codeFrom:'unlock', gift:null, eraseArm:false, pendingSeat:null, completedAt:null, classRev:null, thought:null, reminder:null, reminderOpen:false,
       quickStep:0, base:{}, mid:{}, fin:{}, sev:{}, sight:{},
       day:1, unlocked:false, sample:false, lightUsed:0, done:{},
       sess:null, finalStep:0, finalTop:null,
@@ -841,6 +861,19 @@ class Component extends DCLogic {
     this._t = null;
   }
 
+  reminderVals(s){
+    const r=s.reminder, body=(r&&r.body)||'', on=!!(r&&body&&!s.sample);
+    const quotes=[...body.matchAll(/\u201c([^\u201d]+)\u201d/g)].map(m=>m[1].trim());
+    let line=''; if(quotes.length&&r.today){ const t0=new Date(r.today+'T12:00:00'), doy=Math.round((t0-new Date(t0.getFullYear(),0,0))/864e5); line=quotes[doy%quotes.length]; }
+    const base='margin:0;font-size:14.5px;line-height:1.55;color:#2A3446;';
+    const lines=body.split('\n').map(x=>x.trim()).filter(Boolean).map(l=>{
+      if(/^[*\-•]\s+/.test(l)) return {t:'•  '+l.replace(/^[*\-•]\s+/,''), st:base+'padding-left:14px;margin-top:3px'};
+      if(/^\u201c.*\u201d$/.test(l)) return {t:l, st:base+"font-family:Georgia,serif;font-style:italic;color:#8A5A00;border-left:3px solid #E9B53F;padding-left:10px;margin:10px 0"};
+      if(/^\d+\.\s/.test(l)||(l.length<60&&!/[.?!:,]$/.test(l))) return {t:l, st:"margin:16px 0 4px;font-family:'Sora',sans-serif;font-weight:700;font-size:15px;color:#01434B"};
+      return {t:l, st:base+'margin-top:6px'}; });
+    return { hasReminder:on, reminderTitle:(r&&r.title)||'My Daily Reminder', reminderLine:line?('\u201c'+line+'\u201d'):'', reminderLines:lines,
+      reminderOpen:on&&!!s.reminderOpen, openReminder:()=>this.setState({reminderOpen:true}), closeReminder:()=>this.setState({reminderOpen:false}) };
+  }
   toast(m){ this.setState({toastText:m, toastShow:true}); clearTimeout(this._t); this._t=setTimeout(()=>this.setState({toastShow:false}),2000); }
   go(screen){ this.setState({screen}); }
 
@@ -907,7 +940,10 @@ class Component extends DCLogic {
       WC.rpc('course_reviews',{p_course:'class', p_season:0, p_hole:null, p_limit:3, p_offset:0}).then(r=>this.setState({classRev:r})).catch(()=>{});
       const ses=await WC.session();
       if(reset && ses){ this.setState({screen:'newpw'}); return; }
-      if(ses){ await this.loadAccount(); WC.todayThought().then(t=>this.setState({thought:t||null})).catch(()=>{}); }
+      if(ses){ await this.loadAccount(); WC.todayThought().then(t=>this.setState({thought:t||null})).catch(()=>{});
+        // admins only: private daily reminder (opened directly when they tap its notification)
+        if(this.state.consoleRole && this.state.consoleRole.admin){ const openR=q.get('r')==='1'; if(openR) history.replaceState(null,'',location.pathname);
+          WC.rpc('admin_get_reminder').then(r=>this.setState({reminder:r||null, reminderOpen:openR && !!(r&&r.body)})).catch(()=>{}); } }
       else this.setState({screen:'welcome'});
       if(ses && paid){ this.toast('Confirming your payment…'); try{ const r=await WC.confirmPayment(paid); if(r.status==='paid'){ await this.refreshAccess(); this.setState({screen:'home'}); this.toast('Payment received. Your class is open.'); } else this.toast('That payment did not go through.'); }catch(e){ this.toast(this.err(e)); } }
       if(ses && canceled) this.toast('Payment canceled. Nothing was charged.');
@@ -1322,6 +1358,7 @@ class Component extends DCLogic {
       keystoneName:keystone,
       letterParts:this.LETTER.map((p,i)=>({...p, n:i+1, id:`ltr${p.key}`, v:s.letter[p.key]||'', set:e=>this.setState(st=>({letter:{...st.letter,[p.key]:e.target.value}}))})),
       finishChallenge:()=>{ this.setState({done:{...s.done,14:true}, completedAt:s.completedAt||new Date().toISOString(), lastDone:this.today(), screen:'done'}); if(s.real && !s.sample) setTimeout(()=>this.openReview(), 800); },
+      ...this.reminderVals(s),
       hasThought: !!(s.thought && s.thought.thought && !s.sample), thoughtText: s.thought ? s.thought.thought : '',
       thoughtRef: s.thought && s.thought.verse_ref ? `${s.thought.verse_ref} (NIV)` : '', hasThoughtRef: !!(s.thought && s.thought.verse_ref),
       writeReview:()=>this.openReview(), seeSeason1:()=>this.openCrossSell(), feedbackTap:()=>this.openFeedback(),

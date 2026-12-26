@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     if (rem) {
       const { data: targets } = await db.rpc('admin_reminder_targets');
       const line = reminderLine(String(rem.body || ''), Number(rem.day || 0));
-      const r = await deliver(targets || [], JSON.stringify({ title: rem.title || 'My Daily Reminder', body: line, url: '/admin.html#overview', tag: 'wc-reminder-' + rem.today }));
+      const r = await deliver(targets || [], JSON.stringify({ title: rem.title || 'My Daily Reminder', body: line, url: '/?r=1', tag: 'wc-reminder-' + rem.today }));
       await db.rpc('push_record', { p_thought: null, p_ok: r.ok, p_gone: r.gone, p_failed: r.failed, p_mark: false });
       if (mode === 'cron' && (targets || []).length) await db.rpc('admin_reminder_mark');
       result.reminder = { sent: r.ok.length, devices: (targets || []).length, line };
